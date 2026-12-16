@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f4e9">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>꿀쌤의 30일 AI 스피치 성장 챌린지</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./assets/styles.css">
+  <script defer src="./config.js"></script>
+  <script type="module" src="./assets/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  <header class="site-header">
+    <div class="header-inner wrap">
+      <a href="#home" class="brand" aria-label="꿀쌤 스피치 랩 홈"><span class="brand-icon" data-icon="mic" aria-hidden="true"></span><span>KKULSSAM<br>SPEECH LAB</span></a>
+      <nav class="main-nav" aria-label="주 메뉴">
+        <a href="#home" data-nav="home"><span data-icon="home" aria-hidden="true"></span>홈</a>
+        <a href="#coach" data-nav="coach"><span data-icon="spark" aria-hidden="true"></span>AI 코치</a>
+        <a href="#challenge" data-nav="challenge"><span data-icon="grid" aria-hidden="true"></span>챌린지</a>
+        <a href="#journal" data-nav="journal"><span data-icon="book" aria-hidden="true"></span>성장일지</a>
+        <a href="#achievements" data-nav="achievements"><span data-icon="award" aria-hidden="true"></span>나의 성취</a>
+      </nav>
+      <button class="button small secondary" id="open-settings" type="button"><span data-icon="settings" aria-hidden="true"></span>개인 설정</button>
+    </div>
+  </header>
+
+  <main class="wrap" id="main" tabindex="-1">
+    <noscript><p class="notice">웹앱을 사용하려면 브라우저에서 자바스크립트를 켜 주세요.</p></noscript>
+    <p id="boot" class="notice" role="status">교육 자료를 불러오는 중입니다. 파일을 직접 열었다면 <a href="./OPERATIONS.md">로컬 실행 안내</a>를 확인해 주세요.</p>
+    <p id="storage-warning" class="notice warning" role="alert" hidden></p>
+
+    <section id="home" class="screen" aria-labelledby="home-heading" hidden>
+      <div class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow"><span></span> 하루 10분, 30일의 기적</p>
+          <h1 id="home-heading" tabindex="-1">꿀쌤의 30일<br><em>AI 스피치</em> 성장 챌린지</h1>
+          <p id="greeting">말하고, 피드백받고, 다시 말하는 하루 10분.<br class="wide-only"> 30번의 연습으로 내 목소리와 생각을 믿는 힘을 기릅니다.</p>
+          <div class="actions"><button type="button" class="button primary" id="home-start">첫 연습 시작하기 <span data-icon="arrow" aria-hidden="true"></span></button><a class="button subtle" href="#coach">AI 코치 준비하기</a></div>
+        </div>
+        <div class="hero-side">
+          <div class="hero-art" aria-hidden="true"><i></i><i></i><i></i><span class="hero-mic" data-icon="mic"></span><span class="hero-spark" data-icon="spark"></span></div>
+          <div class="hero-progress"><div class="split"><span>나의 진행률</span><strong id="progress-number">0%</strong></div><progress id="progress-bar" max="30" value="0" aria-label="나의 진행률"></progress><span id="progress-detail">30회 중 0회 완료</span></div>
+        </div>
+      </div>
+      <div id="home-stats" class="stats-grid" aria-label="나의 학습 기록"></div>
+      <div class="home-columns">
+        <section aria-labelledby="today-heading">
+          <div class="section-title split"><h2 id="today-heading">오늘의 연습</h2><a href="#challenge">전체 회차 보기 <span aria-hidden="true">→</span></a></div>
+          <div id="today-card" class="panel today-card"></div>
+        </section>
+        <section aria-labelledby="roadmap-heading">
+          <div class="section-title"><h2 id="roadmap-heading">30회 훈련 로드맵</h2></div>
+          <ol id="roadmap" class="panel roadmap"></ol>
+        </section>
+      </div>
+    </section>
+
+    <section id="coach" class="screen" aria-labelledby="coach-heading" hidden>
+      <header class="screen-title"><p class="eyebrow">나의 연습 파트너</p><h1 id="coach-heading" tabindex="-1">AI 코치</h1><p>개인화 지침을 복사해 자신의 ChatGPT 프로젝트에 붙여넣으세요.</p></header>
+      <div class="two-columns">
+        <section class="panel" aria-labelledby="instructions-heading">
+          <h2 id="instructions-heading">개인화 프로젝트 지침</h2>
+          <p id="coach-detail" class="muted"></p>
+          <label class="field" for="instructions">전체 지침 <span id="instructions-count" class="muted"></span></label>
+          <textarea id="instructions" readonly rows="12" spellcheck="false" aria-describedby="coach-detail"></textarea>
+          <div class="actions"><button class="button primary" type="button" id="copy-instructions">전체 지침 복사</button><button class="button secondary" type="button" id="download-instructions">TXT 다운로드</button></div>
+        </section>
+        <div class="stack">
+          <section class="panel" aria-labelledby="setup-heading">
+            <h2 id="setup-heading">프로젝트 설치와 음성 연습</h2>
+            <ol class="steps"><li>ChatGPT에서 새 프로젝트를 만들고 프로젝트 지침에 위 내용을 붙여넣습니다.</li><li>챌린지에서 회차와 질문을 고른 뒤 연습 명령어를 복사합니다.</li><li>프로젝트 대화에 명령어를 붙여넣고, 사용 가능한 경우 음성 모드를 켭니다. 발표를 마칠 때 “이상입니다” 또는 “스피치 끝”이라고 말하세요.</li><li>연습을 마치면 웹앱으로 돌아와 핵심 배움과 완료 여부를 기록합니다.</li></ol>
+            <a class="button secondary" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT 열기 ↗</a>
+          </section>
+          <section class="panel sage" aria-labelledby="docs-heading">
+            <h2 id="docs-heading">구글 문서 성장일지 <span class="muted optional">선택</span></h2>
+            <ol class="steps"><li>ChatGPT에서 Google Drive 앱 연결과 문서 편집 가능 여부를 확인하세요. 계정과 음성·텍스트 모드에 따라 달라질 수 있습니다.</li><li>‘나의 30일 AI 스피치 성장일지’ 문서를 만드세요. 공개 공유는 필요 없습니다.</li><li>개인 문서 주소를 복사해 개인 설정에 등록하고, 갱신된 지침을 프로젝트에 붙여넣으세요.</li><li>연습 후 아래 요청을 보내세요. 권한, 동일 회차 중복, 실제 저장 여부와 문서 링크를 확인하세요.</li></ol>
+            <p class="quote" id="docs-command">오늘 스피치 학습일지를 내가 지정한 구글 문서 맨 아래에 추가해 줘. 실제 저장 여부와 문서 링크도 알려줘.</p>
+            <p class="muted">음성 모드에서 편집할 수 없으면 같은 대화의 텍스트 모드에서 요청하세요. 연결이나 편집이 어렵다면 일지를 복사해 문서에 직접 붙여넣으세요. 앱의 기록과 구글 문서는 각각 따로 관리됩니다.</p>
+            <div class="actions"><a class="button secondary" href="https://docs.google.com/document/u/0/create" target="_blank" rel="noopener noreferrer">구글 문서 만들기 ↗</a><button class="button secondary" type="button" id="copy-docs-command">저장 요청 복사</button></div>
+          </section>
+        </div>
+      </div>
+      <section class="panel commands" aria-labelledby="commands-heading"><h2 id="commands-heading">명령어 카드</h2><div id="command-cards" class="command-grid"></div></section>
+    </section>
+
+    <section id="challenge" class="screen" aria-labelledby="challenge-heading" hidden>
+      <header class="screen-title"><p class="eyebrow">30회 훈련 로드맵</p><h1 id="challenge-heading" tabindex="-1">챌린지</h1><p>원하는 회차를 선택하세요. 쉬었다가 이어서 연습해도 괜찮아요.</p></header>
+      <div class="challenge-layout">
+        <div id="day-list" class="day-list" aria-label="30회 훈련 목록"></div>
+        <div id="practice" class="stack"></div>
+      </div>
+    </section>
+
+    <section id="journal" class="screen" aria-labelledby="journal-heading" hidden>
+      <header class="screen-title"><p class="eyebrow">연습을 나의 배움으로</p><h1 id="journal-heading" tabindex="-1">성장일지</h1><p>핵심 배움과 연습에서 받은 피드백을 다시 살펴보세요.</p></header>
+      <div class="two-columns journal-layout">
+        <section class="panel" aria-labelledby="entries-heading"><div class="split"><h2 id="entries-heading">회차별 기록</h2><div id="journal-doc"></div></div><div id="journal-list"></div></section>
+        <section class="panel" aria-labelledby="backup-heading">
+          <h2 id="backup-heading">기록 백업과 복원</h2>
+          <p>이 브라우저에 기록을 저장합니다. 브라우저 데이터 삭제, 기기 변경, 또는 접속 주소 변경 전에 JSON으로 백업하세요.</p>
+          <p class="muted">백업 파일에 닉네임, 학습 기록, 개인 구글 문서 주소가 포함될 수 있으니 개인 공간에 보관하세요.</p>
+          <div class="actions"><button type="button" class="button secondary" id="export-backup">JSON 백업</button><button type="button" class="button secondary" id="choose-backup">백업 파일 선택</button><input type="file" accept=".json,application/json" id="import-backup" hidden></div>
+          <button type="button" class="button danger" id="reset-data">기록 초기화</button>
+        </section>
+      </div>
+    </section>
+
+    <section id="achievements" class="screen" aria-labelledby="achievements-heading" hidden>
+      <header class="screen-title"><p class="eyebrow">나의 30회 발자취</p><h1 id="achievements-heading" tabindex="-1">나의 성취</h1><p>직접 기록한 배움과 자기평가를 바탕으로 나의 성장을 돌아보세요.</p></header>
+      <div id="achievements-body" class="stack"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer"><div class="wrap split"><p>Designed by 꿀쌤 김은정</p><p>안전한 장소에서 연습하세요. 운전 중에는 화면을 조작하지 마세요.</p></div></footer>
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <dialog id="settings" aria-labelledby="settings-heading">
+    <form id="settings-form">
+      <div class="split"><h2 id="settings-heading">개인 설정</h2><button class="button icon-button" type="button" data-close="settings" aria-label="개인 설정 닫기"><span data-icon="close" aria-hidden="true"></span></button></div>
+      <p class="muted">닉네임과 수준을 정하고 연습을 시작하세요. 설정은 이 브라우저에 저장됩니다.</p>
+      <div class="form-grid">
+        <label class="field">닉네임 <input name="nickname" autocomplete="off" required maxlength="40" autofocus></label>
+        <label class="field">말하기 수준 <select name="level"><option value="beginner">초급</option><option value="intermediate">중급</option><option value="advanced">고급</option></select></label>
+        <label class="field">시작일 <input type="date" name="startDate" required></label>
+        <label class="field">질문 방식 <select name="mode"><option value="basic">기본 질문</option><option value="custom">AI 맞춤 질문</option></select></label>
+        <label class="field full">말하기 목표 <span class="muted optional">선택</span><textarea name="goal" rows="3" maxlength="2000"></textarea></label>
+        <label class="field full">개인 구글 문서 주소 <span class="muted optional">선택</span><input type="url" name="docUrl" maxlength="2048" placeholder="https://docs.google.com/document/d/…" aria-describedby="doc-help"></label>
+      </div>
+      <p class="muted" id="doc-help">문서 편집 주소를 넣어 주세요. 문서 주소를 포함한 지침은 복사하거나 내려받을 수 있습니다.</p>
+      <p class="form-error" id="settings-error" role="alert" hidden></p>
+      <div class="actions"><button type="submit" class="button primary">설정 저장</button><button class="button secondary" type="button" data-close="settings">취소</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm" aria-labelledby="confirm-heading"><section><h2 id="confirm-heading"></h2><p id="confirm-text"></p><div class="actions"><button type="button" class="button secondary" value="cancel" id="confirm-cancel" autofocus>취소</button><button type="button" class="button primary" id="confirm-action">확인</button></div></section></dialog>
+  <dialog id="copy-fallback" aria-labelledby="fallback-heading"><section><h2 id="fallback-heading">텍스트 직접 복사</h2><p>자동 복사가 제한되었습니다. 아래 텍스트를 선택해 복사해 주세요.</p><textarea id="fallback-text" aria-label="복사할 전체 텍스트" readonly rows="9"></textarea><div class="actions"><button class="button secondary" type="button" data-close="copy-fallback">닫기</button></div></section></dialog>
+</body>
+</html>
