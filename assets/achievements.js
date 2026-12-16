@@ -1,8 +1,8 @@
 import { BADGES, RATINGS, dayLabel, koreanDate, progress, safeHttps } from './model.js';
 import { button, download, el, external, icon } from './ui.js';
 
-const SYMBOLS = ['●', '■', '◆'];
-const COLORS = ['#865e20', '#325840', '#67488a'];
+const SYMBOLS = ['●', '■', '◆', '▲'];
+const COLORS = ['#865e20', '#325840', '#67488a', '#215d72'];
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 function svgNode(name, attributes) {
@@ -12,9 +12,12 @@ function svgNode(name, attributes) {
 }
 
 function ratingsChart(records) {
-  const series = Object.entries(RATINGS);
-  const points = Object.entries(records).filter(([, row]) => Object.values(row.ratings).some((rating) => rating !== null));
-  if (!points.length) return el('p', { class: 'notice' }, '아직 입력한 자기평가가 없어요. 연습 기록에서 자신감, 논리, 보이스를 선택해 보세요.');
+  const series = [...Object.entries(RATINGS), ['satisfaction', '말하기 만족도']];
+  function score(row, key) {
+    return (key === 'satisfaction' ? row?.satisfaction : row?.ratings[key]) ?? null;
+  }
+  const points = Object.entries(records).filter(([, row]) => series.some(([key]) => score(row, key) !== null));
+  if (!points.length) return el('p', { class: 'notice' }, '아직 점수 기록이 없어요. 연습 후 말하기 만족도나 자기평가를 남길 수 있어요.');
 
   const svg = svgNode('svg', { viewBox: '0 0 580 180', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
   for (const y of [6, 48, 90, 132, 174]) svg.append(svgNode('line', { x1: 0, x2: 580, y1: y, y2: y, stroke: '#e7ddca', 'vector-effect': 'non-scaling-stroke' }));
@@ -27,15 +30,16 @@ function ratingsChart(records) {
     let previous;
     const markers = [];
     for (let day = 1; day <= 30; day++) {
-      const rating = records[day]?.ratings[key];
+      const rating = score(records[day], key);
       if (!rating) { previous = undefined; continue; }
       const x = (day - 1) * 20;
       const y = 6 + (5 - rating) * 42;
-      if (previous) svg.append(svgNode('line', { x1: previous.x, y1: previous.y, x2: x, y2: y, stroke: color, 'stroke-width': 2, 'stroke-dasharray': ['none', '5 3', '2 3'][index], 'vector-effect': 'non-scaling-stroke' }));
+      if (previous) svg.append(svgNode('line', { x1: previous.x, y1: previous.y, x2: x, y2: y, stroke: color, 'stroke-width': 2, 'stroke-dasharray': ['none', '5 3', '2 3', '8 3 2 3'][index], 'vector-effect': 'non-scaling-stroke' }));
       const shape = [
         ['circle', { cx: x, cy: y, r: 6 }],
         ['rect', { x: x - 5.5, y: y - 5.5, width: 11, height: 11 }],
         ['path', { d: `M${x} ${y - 8}l8 8-8 8-8-8z` }],
+        ['path', { d: `M${x} ${y - 8}l7 13h-14z` }],
       ][index];
       markers.push(svgNode(shape[0], { ...shape[1], fill: color, opacity: 0.84, stroke: 'white', 'vector-effect': 'non-scaling-stroke' }));
       previous = { x, y };
@@ -46,9 +50,9 @@ function ratingsChart(records) {
   const legend = el('ul', { class: 'chart-key' }, series.map(([, label], index) =>
     el('li', {}, el('span', { 'aria-hidden': 'true' }, SYMBOLS[index]), label)));
   const table = el('table', { 'aria-label': '회차별 자기평가 점수' },
-    el('thead', {}, el('tr', {}, ['회차', ...Object.values(RATINGS)].map((value) => el('th', { scope: 'col' }, value)))),
-    el('tbody', {}, points.map(([day, { ratings }]) => el('tr', {}, el('th', { scope: 'row' }, dayLabel(day)),
-      series.map(([key]) => el('td', {}, ratings[key] === null ? '미입력' : String(ratings[key])))))));
+    el('thead', {}, el('tr', {}, ['회차', ...series.map(([, label]) => label)].map((value) => el('th', { scope: 'col' }, value)))),
+    el('tbody', {}, points.map(([day, row]) => el('tr', {}, el('th', { scope: 'row' }, dayLabel(day)),
+      series.map(([key]) => el('td', {}, String(score(row, key) ?? '미입력')))))));
   return el('div', {}, chart, legend, el('details', {}, el('summary', {}, '자기평가 점수표 보기'), el('div', { class: 'table-scroll' }, table)));
 }
 
@@ -89,8 +93,10 @@ export async function certificate(nickname, finishDate) {
   return blob;
 }
 
-export function renderAchievements(root, state, config, notify) {
+export function renderAchievements(root, state, config, notify, openSettings) {
   const stats = progress(state);
+  const nickname = state.profile?.nickname.trim();
+  const needsName = stats.finishDate && !nickname;
   const chart = el('section', { class: 'panel' }, el('h2', {}, '자기평가 그래프'),
     el('p', { class: 'muted' }, '회차별 1~5점 · 입력한 점수만 표시해요.'), ratingsChart(state.records));
   const badges = el('section', { class: 'panel' }, el('h2', {}, '성장 배지'), el('div', { class: 'badge-grid' },
@@ -99,11 +105,11 @@ export function renderAchievements(root, state, config, notify) {
       return el('article', { class: `badge-card${earned ? ' earned' : ''}`, 'data-threshold': threshold },
         icon('award'), el('h3', {}, name), el('p', { class: 'tag' }, `${threshold}회 · ${earned ? '획득' : '잠김'}`), el('p', {}, text));
     })));
-  const certificateButton = button('인증서 PNG 다운로드', 'primary', { id: 'certificate-download', disabled: !stats.finishDate });
+  const certificateButton = button('인증서 PNG 다운로드', 'primary', { id: 'certificate-download', disabled: !stats.finishDate || needsName });
   certificateButton.addEventListener('click', async () => {
     certificateButton.disabled = true;
     try {
-      const blob = await certificate(state.profile.nickname, stats.finishDate);
+      const blob = await certificate(nickname, stats.finishDate);
       download(blob, '꿀쌤-30회-완주-인증서.png');
     } catch (error) {
       notify(error.message);
@@ -111,9 +117,12 @@ export function renderAchievements(root, state, config, notify) {
       certificateButton.disabled = false;
     }
   });
+  const nameButton = button('인증서에 넣을 닉네임 입력', 'secondary');
+  nameButton.addEventListener('click', openSettings);
   const certificateCard = el('section', { class: 'panel' }, el('h2', {}, '완주 인증서'),
-    el('p', {}, stats.finishDate ? `${state.profile.nickname}님, ${koreanDate(stats.finishDate)}에 30회를 완주했어요.` : `${stats.completed}/30회 완료 · 30회를 모두 완료하면 열려요.`),
-    el('p', { class: 'muted' }, '직접 기록한 연습에 대한 자기주도형 참여 인증서입니다.'), el('div', { class: 'actions' }, certificateButton));
+    el('p', {}, stats.finishDate ? `${nickname ? `${nickname}님, ` : ''}${koreanDate(stats.finishDate)}에 30회를 완주했어요.` : `${stats.completed}/30회 완료 · 30회를 모두 완료하면 열려요.`),
+    el('p', { class: 'muted' }, needsName ? '인증서에 표시할 닉네임을 입력하면 내려받을 수 있어요.' : '직접 기록한 연습에 대한 자기주도형 참여 인증서입니다.'),
+    el('div', { class: 'actions' }, certificateButton, needsName ? nameButton : null));
   const webinarUrl = safeHttps(config.webinarUrl);
   const webinarCard = el('section', { class: 'panel sage' }, el('h2', {}, '꿀쌤 무료 스피치 웨비나'),
     el('p', {}, `분기별 1회 무료 운영 · ${typeof config.webinarSchedule === 'string' && config.webinarSchedule.trim() ? config.webinarSchedule : '일정 미정'}`),

@@ -1,11 +1,8 @@
 export const KEY = 'kkulssam-speech-challenge:v1';
 export const LEVELS = { beginner: '초급', intermediate: '중급', advanced: '고급' };
 export const MODES = { basic: '기본 질문', custom: 'AI 맞춤 질문' };
+export const METHODS = { simple: '간편 연습', project: '나만의 AI 코치' };
 export const RATINGS = { confidence: '자신감', logic: '논리', voice: '보이스' };
-export const CHECKS = [
-  '첫 번째 스피치를 했어요', '첫 피드백을 받았어요', '같은 질문으로 다시 말했어요',
-  '두 답변의 비교 피드백을 받았어요', '핵심 배움 한 문장을 기록했어요',
-];
 export const BADGES = [
   [7, '용기의 시작', '잘 말하는 것보다 중요한 것은 말하기 시작하는 거예요. 첫 번째 도전을 완수한 당신을 응원합니다.'],
   [14, '논리의 발견', '이제 생각에 길을 만들어 주고 있네요. 결론과 이유, 경험을 연결하는 힘을 계속 키워보세요.'],
@@ -29,10 +26,26 @@ export const koreanDate = (value) => {
   const [year, month, day] = value.split('-').map(Number);
   return `${year}년 ${month}월 ${day}일`;
 };
-export const emptyState = () => ({ version: 1, profile: null, records: {} });
+const defaultPractice = () => ({ day: null, level: null, mode: null, method: 'simple' });
+export const emptyState = () => ({ version: 2, profile: null, records: {}, practice: defaultPractice() });
 export const defaultProfile = () => ({ nickname: '', level: 'beginner', goal: '', startDate: localDate(), mode: 'basic', docUrl: '' });
 export const isComplete = (record) => Boolean(record?.completedAt && canComplete(record));
 export const canComplete = (record) => record.checks.every(Boolean) && Boolean(record.lesson.trim());
+
+export function currentState(state) {
+  if (state.version === 2) return state;
+  const records = Object.fromEntries(Object.entries(state.records).map(([day, record]) => [day, { ...record, satisfaction: null }]));
+  return { ...state, version: 2, records, practice: defaultPractice() };
+}
+
+export function practiceOptions(state, day) {
+  const record = state.records[day];
+  return {
+    level: state.practice.level ?? record?.level ?? state.profile?.level ?? 'beginner',
+    mode: state.practice.mode ?? record?.mode ?? state.profile?.mode ?? 'basic',
+    method: state.practice.method,
+  };
+}
 
 export function safeHttps(value) {
   if (typeof value !== 'string' || !/^https:\/\//i.test(value) || /[\s\\\u0000-\u001f\u007f]/u.test(value)) return null;
@@ -60,6 +73,8 @@ function keys(value, expected) {
 const bounded = (value, max) => typeof value === 'string' && countChars(value) <= max && !value.includes('\0');
 const oneLine = (value, max) => bounded(value, max) && !/[\r\n]/u.test(value);
 const option = (choices, value) => typeof value === 'string' && Object.hasOwn(choices, value);
+const isDay = (value) => Number.isInteger(value) && value >= 1 && value <= 30;
+const isRating = (value) => value === null || (Number.isInteger(value) && value >= 1 && value <= 5);
 
 export function validDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return false;
@@ -75,32 +90,44 @@ function validTimestamp(value) {
 
 export function validProfile(profile) {
   return keys(profile, ['nickname', 'level', 'goal', 'startDate', 'mode', 'docUrl']) &&
-    oneLine(profile.nickname, LIMITS.nickname) && Boolean(profile.nickname.trim()) && option(LEVELS, profile.level) &&
+    oneLine(profile.nickname, LIMITS.nickname) && option(LEVELS, profile.level) &&
     bounded(profile.goal, LIMITS.goal) && validDate(profile.startDate) && option(MODES, profile.mode) &&
     oneLine(profile.docUrl, LIMITS.docUrl) && (profile.docUrl === '' || Boolean(docsUrl(profile.docUrl)));
 }
 
-function validRecord(record) {
-  return keys(record, ['date', 'level', 'mode', 'question', 'checks', 'lesson', 'firstFeedback', 'secondFeedback', 'ratings', 'completedAt']) &&
+function validRecord(record, version) {
+  const fields = ['date', 'level', 'mode', 'question', 'checks', 'lesson', 'firstFeedback', 'secondFeedback', 'ratings', 'completedAt'];
+  if (version === 2) fields.push('satisfaction');
+  return keys(record, fields) &&
     validDate(record.date) && option(LEVELS, record.level) && option(MODES, record.mode) &&
     bounded(record.question, LIMITS.question) && (record.mode === 'custom' || Boolean(record.question.trim())) &&
-    Array.isArray(record.checks) && record.checks.length === CHECKS.length && [...record.checks].every((check) => typeof check === 'boolean') &&
+    Array.isArray(record.checks) && record.checks.length === 5 && [...record.checks].every((check) => typeof check === 'boolean') &&
     oneLine(record.lesson, LIMITS.lesson) && bounded(record.firstFeedback, LIMITS.feedback) && bounded(record.secondFeedback, LIMITS.feedback) &&
-    keys(record.ratings, Object.keys(RATINGS)) && Object.values(record.ratings).every((rating) => rating === null || (Number.isInteger(rating) && rating >= 1 && rating <= 5)) &&
+    keys(record.ratings, Object.keys(RATINGS)) && Object.values(record.ratings).every(isRating) &&
+    (version === 1 || isRating(record.satisfaction)) &&
     (record.completedAt === null || (validTimestamp(record.completedAt) && canComplete(record)));
+}
+
+function validPractice(practice) {
+  return keys(practice, ['day', 'level', 'mode', 'method']) && (practice.day === null || isDay(practice.day)) &&
+    (practice.level === null || option(LEVELS, practice.level)) && (practice.mode === null || option(MODES, practice.mode)) &&
+    option(METHODS, practice.method);
 }
 
 export function parseBackup(raw) {
   if (new TextEncoder().encode(raw).length > MAX_BACKUP_BYTES) throw new Error('백업 파일은 1MB까지 불러올 수 있어요.');
   let state;
   try { state = JSON.parse(raw.trimStart()); } catch { throw new Error('읽을 수 있는 JSON 파일을 선택해 주세요.'); }
-  if (!object(state) || state.version !== 1) throw new Error('지원하는 V1 백업 버전인지 확인해 주세요.');
-  if (!keys(state, ['version', 'profile', 'records']) || !object(state.records) ||
-    (state.profile !== null && !validProfile(state.profile)) || (state.profile === null && Object.keys(state.records).length)) {
+  if (!object(state) || ![1, 2].includes(state.version)) throw new Error('지원하는 백업 버전인지 확인해 주세요.');
+  const fields = ['version', 'profile', 'records'];
+  if (state.version === 2) fields.push('practice');
+  if (!keys(state, fields) || !object(state.records) || (state.profile !== null && !validProfile(state.profile)) ||
+    (state.version === 2 && !validPractice(state.practice)) ||
+    (state.version === 1 && (state.profile ? !state.profile.nickname.trim() : Object.keys(state.records).length > 0))) {
     throw new Error('백업 파일의 설정 또는 기록 구조가 올바르지 않아요.');
   }
   for (const [day, record] of Object.entries(state.records)) {
-    if (!/^(?:[1-9]|[12]\d|30)$/.test(day) || !validRecord(record)) throw new Error('백업에 잘못된 회차 또는 기록값이 있어요.');
+    if (!/^(?:[1-9]|[12]\d|30)$/.test(day) || !validRecord(record, state.version)) throw new Error('백업에 잘못된 회차 또는 기록값이 있어요.');
   }
   return state;
 }
@@ -131,7 +158,7 @@ export function progress(state) {
 
 export function coachInstructions(source, profile) {
   const replacements = new Map([
-    ['[닉네임]', profile.nickname], ['[초급/중급/고급]', LEVELS[profile.level]],
+    ['[닉네임]', profile.nickname.trim() || '교육생'], ['[초급/중급/고급]', LEVELS[profile.level]],
     ['[개인 목표]', profile.goal || '미설정'], ['[기본 질문/AI 맞춤 질문]', MODES[profile.mode]],
     ['[개인 문서 URL 또는 미설정]', docsUrl(profile.docUrl) || '미설정'],
   ]);
@@ -139,15 +166,37 @@ export function coachInstructions(source, profile) {
   return { text, length: countChars(text) };
 }
 
-export function practiceCommand(row, { level, mode, question }, goal = '') {
+function practiceContext(row, { level, mode, question }, goal) {
   const prompt = mode === 'basic'
     ? `기본 질문: ${question || row.questions[level]}`
-    : `AI 맞춤 질문: ${question ? `재연습에 사용할 질문을 전달합니다. ${question}` : '아래 수준과 오늘의 훈련 기술, 개인 목표에 맞는 1분 질문 하나를 만들어 주세요.'} 질문 변경을 요청하면 오늘의 기술을 유지해 주세요.`;
+    : `AI 맞춤 질문: ${question ? `재연습에 사용할 질문을 전달합니다. ${question}` : `아래 수준과 오늘의 훈련 기술${goal ? ', 개인 목표' : ''}에 맞는 1분 질문 하나를 만들어 주세요.`} 질문 변경을 요청하면 오늘의 기술을 유지해 주세요.`;
   return [
     `${dayLabel(row.day)} 스피치 연습을 시작해 주세요.`, `수준: ${LEVELS[level]}`, `단계: ${row.phase}`,
     `오늘의 훈련 기술: ${row.title}`, prompt, ...(goal ? [`개인 목표: ${goal}`] : []),
     `실천 미션: ${row.mission}`, `꿀팁: ${row.tip}`,
+  ];
+}
+
+export function practiceCommand(row, options, goal = '') {
+  return [
+    ...practiceContext(row, options, goal),
     '1분 첫 스피치 → 피드백과 핵심 개선점 한 가지 → 같은 질문으로 1분 재도전 → 두 답변 비교 → 핵심 배움 한 문장 정리 순서로 진행해 주세요.',
     '발표 끝에 “이상입니다” 또는 “스피치 끝”이라고 말할 때까지 기다려 주세요. 피드백은 오늘의 훈련 기술을 우선해 주세요. 실제 음성 특징을 확인할 수 없다면 보이스 평가의 한계를 알려 주세요.',
+  ].join('\n');
+}
+
+export function simplePracticePrompt(row, options, profile) {
+  const nickname = profile?.nickname.trim() || '교육생';
+  return [
+    '당신은 꿀쌤의 30일 AI 스피치 성장 챌린지의 AI 스피치 코치입니다. 친근한 한국어 존댓말로 짧게 말하고, 학습자가 스스로 말하도록 도와주세요.',
+    `교육생 호칭: ${nickname}님`, ...practiceContext(row, options, ''), '',
+    '아래 순서를 한 단계씩 진행해 주세요. 제 응답을 기다리고 질문은 한 번에 하나만 해 주세요.',
+    '1. 오늘 회차와 훈련 기술을 짧게 소개하고 질문을 하나만 제시해 주세요. 기본 질문이 있으면 그대로 사용하세요. 첫 발표 전에 모범답안이나 완성 원고를 주지 마세요.',
+    '2. 제가 약 1분 동안 첫 번째 스피치를 할 수 있게 기다려 주세요. “이상입니다” 또는 “스피치 끝”이라고 말하기 전에는 평가하지 마세요. 잠시 멈추어도 끝났다고 단정하지 말고, 불분명하면 끝났는지 짧게 확인해 주세요.',
+    '3. 실제로 확인한 발화에서 장점을 말하고, 오늘 훈련 기술과 관련된 핵심 개선점 한 가지와 적용 방법을 알려 주세요.',
+    '4. 같은 질문으로 약 1분 동안 다시 말하게 하고, 같은 종료 신호까지 기다려 주세요.',
+    '5. 실제로 달라진 부분, 유지할 강점과 다음에 연습할 점을 비교해 주세요. 확인할 수 없는 발화나 높낮이·속도·발음 등 실제 음성 특징은 임의로 평가하지 말고 한계를 밝혀 주세요.',
+    '6. 오늘의 핵심 배움을 제가 직접 한 문장으로 말하도록 질문하고 기다려 주세요. 완성 문장을 먼저 제시하지 마세요.',
+    '7. 회차, 질문, 확인한 첫 피드백과 비교 피드백, 제가 말한 핵심 배움을 담은 학습일지를 대화에 작성해 주세요. 제 발화와 코치 제안을 구분하고, 확인하지 못한 내용과 측정하지 않은 시간은 미확인 또는 미측정으로 표시하세요. 마지막에 웹앱으로 돌아가 기록하도록 안내해 주세요.',
   ].join('\n');
 }
